@@ -12,10 +12,20 @@ prove that a real meeting is captured or that audio reaches the speakers.
 
 ## Browser and audio checks not yet run
 
-The repository's regression runner requires a dedicated Linux Xvfb display,
-isolated Chrome profiles, and Linux tools including `xdotool`. The current macOS
-environment has no Xvfb or xdotool, and the Docker daemon was not running. The
-existing Chrome on this machine was not used for testing.
+The repository's full regression runner requires a dedicated Linux Xvfb display,
+isolated Chrome profiles, and Linux tools including `xdotool`. A headless Chrome
+158 instance with a fresh temporary profile was also run on macOS, using a
+temporary copy of the test harness. The shell checks passed on both the committed
+baseline and the working tree (18/18 each). On the working tree, persistence and
+real downloaded-file checks passed (14/14), as did injected transfer failures
+(7/7), injected capture failures (6/6), and the microphone grant flow without a
+microphone grant (10/10). These use fixtures or simulated audio
+and do not demonstrate real tab capture or speech recognition.
+
+The macOS runs did not inspect or write the system clipboard. Real clipboard,
+audible passthrough, microphone permission and live recognition remain unverified
+in a private display. Docker was available, but building the Linux environment
+was interrupted after repeated network timeouts while downloading packages.
 
 Before changing the live recognition path, run `probe/run_regressions.py` on a
 properly provisioned private display. In particular, retain the real clipboard and
