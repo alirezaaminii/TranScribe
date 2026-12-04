@@ -33,7 +33,7 @@ function validateSnapshot(snapshot) {
         typeof s.text !== 'string' || typeof s.isFinal !== 'boolean' ||
         !Number.isFinite(s.startedAt) || s.startedAt < 0) invalid();
     if (s.rawText !== undefined && typeof s.rawText !== 'string') invalid();
-    if (s.source != null && !['tab', 'microphone'].includes(s.source)) invalid();
+    if (s.source != null && !['tab', 'microphone', 'file'].includes(s.source)) invalid();
     if (s.timingPrecision !== undefined && s.timingPrecision !== 'approximate') invalid();
     if (s.endMs != null || s.confidence != null) invalid();
     keys.add(s.key);
@@ -270,8 +270,8 @@ export function buildAudioGraph(stream, { monitor = true, preroll = true } = {})
  */
 export class Transcriber {
   constructor({ onUpdate = () => {}, onStatus = () => {}, onError = () => {},
-    engine = chromeRecognitionEngine } = {}) {
-    this.store = new TranscriptStore({ source: 'tab' });
+    engine = chromeRecognitionEngine, source = 'tab' } = {}) {
+    this.store = new TranscriptStore({ source });
     this.engine = engine;
     this.capabilities = engine.capabilities || Object.freeze({});
     this.onUpdate = onUpdate;

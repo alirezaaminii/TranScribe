@@ -22,6 +22,7 @@ CASES += [
     ('ux-action-feedback', ['action_feedback_test.py'], {}),
     ('ux-switch-label', ['switch_label_test.py'], {}),
     ('ux-focus', ['focus_test.py'], {}),
+    ('recorded-file-fixture', ['recorded-ui_test.py'], {}),
     ('ux-robustness', ['robustness_test.py'], {}),
     ('ux-review', ['robustness_test.py', 'review'], {}),
     ('ux-mic', ['mic_test.py'], {}),

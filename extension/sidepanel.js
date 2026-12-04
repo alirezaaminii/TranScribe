@@ -79,6 +79,14 @@ const el = {
 // getMediaStreamId on an already-captured tab fails with "Cannot capture a tab with
 // an active stream"), so popping out is a handoff rather than a second view.
 const IS_WINDOW = new URLSearchParams(location.search).get('view') === 'window';
+document.getElementById('openFile').addEventListener('click', async () => {
+  try {
+    await chrome.windows.create({ url: chrome.runtime.getURL('recorded.html'), type: 'popup', width: 700, height: 700 });
+    showIssue('file-window');
+  } catch (error) {
+    showIssue('file-window', `Could not open the file transcription window: ${error?.message || error}`);
+  }
+});
 if (IS_WINDOW) {
   document.body.classList.add('view-window');
   document.title = 'TabScribe';

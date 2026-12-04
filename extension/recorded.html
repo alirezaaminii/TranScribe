@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transcribe an audio file</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body class="grant-page">
+  <main class="grant">
+    <h1>Transcribe an audio file</h1>
+    <p class="field-hint">Audio stays on this device. Chrome may need to download a speech model. Processing takes approximately the length of the recording.</p>
+    <label for="audioFile">Audio file</label>
+    <input id="audioFile" type="file" accept="audio/*">
+    <p><label for="fileLang">Spoken language</label>
+      <select id="fileLang">
+        <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option>
+        <option value="es-ES">Spanish (Spain)</option><option value="fr-FR">French</option>
+        <option value="de-DE">German</option><option value="it-IT">Italian</option>
+        <option value="pt-BR">Portuguese (Brazil)</option><option value="ja-JP">Japanese</option>
+        <option value="hi-IN">Hindi</option>
+      </select>
+    </p>
+    <div class="grant-actions">
+      <button id="startFile" class="primary" disabled>Transcribe</button>
+      <button id="cancelFile" disabled>Cancel</button>
+      <button id="downloadFile" disabled>Download text</button>
+    </div>
+    <p id="fileStatus" role="status" aria-live="polite">Choose an audio file to begin.</p>
+    <progress id="fileProgress" max="100" value="0" aria-label="Audio processed" hidden></progress>
+    <h2>Transcript</h2>
+    <p id="fileTranscript" aria-live="off"></p>
+    <p class="field-hint">Download the transcript before closing this page. The source file is not changed.</p>
+  </main>
+  <script type="module" src="recorded.js"></script>
+</body>
+</html>
