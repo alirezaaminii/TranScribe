@@ -32,10 +32,16 @@ function validateSnapshot(snapshot) {
     if (!s || typeof s.key !== 'string' || !s.key || keys.has(s.key) ||
         typeof s.text !== 'string' || typeof s.isFinal !== 'boolean' ||
         !Number.isFinite(s.startedAt) || s.startedAt < 0) invalid();
+    if (s.rawText !== undefined && typeof s.rawText !== 'string') invalid();
+    if (s.source != null && !['tab', 'microphone'].includes(s.source)) invalid();
+    if (s.timingPrecision !== undefined && s.timingPrecision !== 'approximate') invalid();
+    if (s.endMs != null || s.confidence != null) invalid();
     keys.add(s.key);
     const recognitionKey = /^(\d+):\d+$/.exec(s.key);
     if (recognitionKey) epoch = Math.max(epoch, Number(recognitionKey[1]));
-    return { key: s.key, text: s.text, isFinal: true, startedAt: s.startedAt };
+    return { key: s.key, text: s.text, isFinal: true, startedAt: s.startedAt,
+      rawText: s.rawText ?? s.text, source: s.source ?? null,
+      timingPrecision: 'approximate', endMs: null, confidence: null };
   });
   if (!Number.isSafeInteger(epoch) || epoch >= Number.MAX_SAFE_INTEGER - 1) invalid();
   return { epoch, segments };
@@ -43,10 +49,11 @@ function validateSnapshot(snapshot) {
 
 /** Ordered transcript segments, addressed by (epoch, result index). */
 export class TranscriptStore {
-  constructor() {
+  constructor({ source = null } = {}) {
     this.segments = [];
     this.byKey = new Map();
     this.epoch = 0;
+    this.source = source;
   }
 
   /**
@@ -61,13 +68,15 @@ export class TranscriptStore {
     const key = `${this.epoch}:${index}`;
     let seg = this.byKey.get(key);
     if (!seg) {
-      seg = { key, text: '', isFinal: false, startedAt: elapsedMs };
+      seg = { key, text: '', isFinal: false, startedAt: elapsedMs,
+        rawText: '', source: this.source, timingPrecision: 'approximate', endMs: null, confidence: null };
       this.byKey.set(key, seg);
       this.segments.push(seg);
     }
     // A final result is authoritative: never let a late interim overwrite it.
     if (seg.isFinal && !isFinal) return seg;
     seg.text = text;
+    seg.rawText = text;
     seg.isFinal = isFinal;
     return seg;
   }
@@ -99,6 +108,11 @@ export class TranscriptStore {
         text: s.text,
         isFinal: s.isFinal,
         startedAt: s.startedAt,
+        rawText: s.rawText,
+        source: s.source,
+        timingPrecision: s.timingPrecision,
+        endMs: s.endMs,
+        confidence: s.confidence,
       })),
     };
   }
@@ -165,6 +179,17 @@ export function formatClock(ms) {
 export function getSpeechRecognition() {
   return self.SpeechRecognition || self.webkitSpeechRecognition || null;
 }
+
+// Chrome's API emits recognition results, not word alignment or calibrated
+// word confidence. A replacement can expose its own capabilities explicitly.
+export const chromeRecognitionEngine = {
+  capabilities: Object.freeze({ wordTimestamps: false, wordConfidence: false, languageDetection: false }),
+  create() {
+    const Recognition = getSpeechRecognition();
+    if (!Recognition) throw new Error('SpeechRecognition is not available in this browser.');
+    return new Recognition();
+  },
+};
 
 /**
  * Build the audio graph described in the file header.
@@ -244,8 +269,11 @@ export function buildAudioGraph(stream, { monitor = true, preroll = true } = {})
  * Drives SpeechRecognition over a MediaStreamTrack and accumulates a transcript.
  */
 export class Transcriber {
-  constructor({ onUpdate = () => {}, onStatus = () => {}, onError = () => {} } = {}) {
-    this.store = new TranscriptStore();
+  constructor({ onUpdate = () => {}, onStatus = () => {}, onError = () => {},
+    engine = chromeRecognitionEngine } = {}) {
+    this.store = new TranscriptStore({ source: 'tab' });
+    this.engine = engine;
+    this.capabilities = engine.capabilities || Object.freeze({});
     this.onUpdate = onUpdate;
     this.onStatus = onStatus;
     this.onError = onError;
@@ -366,9 +394,7 @@ export class Transcriber {
   }
 
   start(track, { lang = 'en-US', processLocally = true, isRestart = false } = {}) {
-    const SR = getSpeechRecognition();
-    if (!SR) throw new Error('SpeechRecognition is not available in this browser.');
-
+    const rec = this.engine.create();
     this._detach(this.recognition, true);
     clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -387,7 +413,6 @@ export class Transcriber {
       this.stopping = false;
     }
 
-    const rec = new SR();
     rec.lang = lang;
     rec.continuous = true;
     rec.interimResults = true;

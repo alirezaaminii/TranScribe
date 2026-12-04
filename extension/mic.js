@@ -87,7 +87,7 @@ export const MIC_MESSAGES = {
 
 export class MicTranscriber {
   constructor({ onStateChange = () => {}, onUpdate = () => {} } = {}) {
-    this.store = new TranscriptStore();
+    this.store = new TranscriptStore({ source: 'microphone' });
     this.onStateChange = onStateChange;
     this.onUpdate = onUpdate;
     this.stream = null;
