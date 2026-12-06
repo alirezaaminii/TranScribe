@@ -24,6 +24,7 @@ CASES += [
     ('ux-focus', ['focus_test.py'], {}),
     ('recorded-file-fixture', ['recorded-ui_test.py'], {}),
     ('recorded-file-real', ['recorded_real_test.py'], {}),
+    ('recorded-file-real-sample2', ['recorded_real_test.py'], {'TABSCRIBE_RECORDED_CLIP':'sample2'}),
     ('ux-robustness', ['robustness_test.py'], {}),
     ('ux-review', ['robustness_test.py', 'review'], {}),
     ('ux-mic', ['mic_test.py'], {}),

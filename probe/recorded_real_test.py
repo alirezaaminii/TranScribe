@@ -15,6 +15,9 @@ from pipe_chrome import PipeChrome
 from wer import report
 
 ROOT = Path(__file__).resolve().parents[1]
+CLIP = os.environ.get('TABSCRIBE_RECORDED_CLIP', 'sample1')
+if CLIP not in ('sample1', 'sample2'):
+    raise SystemExit('TABSCRIBE_RECORDED_CLIP must be sample1 or sample2.')
 
 
 def main():
@@ -54,14 +57,14 @@ def main():
         root = chrome.send('DOM.getDocument', session_id=sid)['root']['nodeId']
         field = chrome.send('DOM.querySelector', session_id=sid, nodeId=root, selector='#audioFile')['nodeId']
         chrome.send('DOM.setFileInputFiles', session_id=sid, nodeId=field,
-                    files=[str(ROOT / 'testdata' / 'sample1.mp3')])
+                    files=[str(ROOT / 'testdata' / f'{CLIP}.mp3')])
         chrome.evaluate(sid, "document.getElementById('startFile').click()")
         chrome.wait_for_js(sid, "document.getElementById('fileStatus').textContent.startsWith('Finished.') || document.getElementById('fileStatus').textContent.startsWith('Could not')", timeout=180)
         status = chrome.evaluate(sid, "document.getElementById('fileStatus').textContent")
         if not status.startswith('Finished.'):
             raise RuntimeError(status)
         transcript = chrome.evaluate(sid, "document.getElementById('fileTranscript').textContent")
-        result = report(REFERENCES['sample1.wav'], transcript)
+        result = report(REFERENCES[f'{CLIP}.wav'], transcript)
         print(f"Real local recognition: WER={result['wer']:.3f}; words={result['reference_words']}")
         if result['wer'] > 0.15:
             raise RuntimeError('Recognition WER exceeded the fixture regression threshold.')
@@ -102,7 +105,7 @@ def main():
         if not status.startswith('Finished.'):
             raise RuntimeError(f'Video transcription failed: {status}')
         video_text = chrome.evaluate(sid, "document.getElementById('fileTranscript').textContent")
-        video_result = report(REFERENCES['sample1.wav'], video_text)
+        video_result = report(REFERENCES[f'{CLIP}.wav'], video_text)
         print(f"Real video audio recognition: WER={video_result['wer']:.3f}; words={video_result['reference_words']}")
         if video_result['wer'] > 0.15:
             raise RuntimeError('Video recognition WER exceeded the fixture regression threshold.')

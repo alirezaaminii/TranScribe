@@ -20,8 +20,11 @@ These observations are preliminary and do not establish recognition quality.
 - The real-engine regression also wrapped that same audio in a locally generated
   WebM video and obtained 3.7% WER against the same reference. This establishes
   one audio/video path; it does not certify every container or codec.
+- The second clean synthetic fixture produced 0% WER for both the original MP3
+  and a locally generated WebM. Its downloaded MP3 transcript also matched the
+  recognition result exactly. The reference contains 75 words.
 
-The single fixture cannot establish meeting quality. Evaluate representative,
+These two fixtures cannot establish meeting quality. Evaluate representative,
 authorized audio, including long files, overlapping speakers, pauses and
 recognizer restarts. Confirm real meeting capture, clipboard and audible
 passthrough independently in the required isolated environment.
