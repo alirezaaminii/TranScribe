@@ -18,7 +18,7 @@ function showState(state, detail = '') {
   cancel.disabled = !active;
   download.disabled = !session?.text;
   if (state === 'preparing') status.textContent = 'Preparing on-device speech recognition… A first-time model download may take several minutes.';
-  if (state === 'running') status.textContent = 'Transcribing the audio file…';
+  if (state === 'running') status.textContent = 'Transcribing the file…';
   if (state === 'complete') status.textContent = 'Finished. Review and download the transcript.';
   if (state === 'cancelled') status.textContent = 'Cancelled. Any recognized text is kept below.';
   if (state === 'error') status.textContent = `Could not transcribe the audio: ${detail} Any recognized text is kept below.`;

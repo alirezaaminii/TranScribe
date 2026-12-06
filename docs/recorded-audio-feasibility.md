@@ -17,6 +17,9 @@ These observations are preliminary and do not establish recognition quality.
   `probe/recorded_real_test.py` also verified that the actual downloaded file
   exactly matched the recognized text, using a fresh profile populated only
   from an isolated model cache.
+- The real-engine regression also wrapped that same audio in a locally generated
+  WebM video and obtained 3.7% WER against the same reference. This establishes
+  one audio/video path; it does not certify every container or codec.
 
 The single fixture cannot establish meeting quality. Evaluate representative,
 authorized audio, including long files, overlapping speakers, pauses and

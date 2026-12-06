@@ -2,7 +2,8 @@ import { Transcriber, buildAudioGraph } from './transcriber.js';
 
 /** Local, single-file recognition session. The source file is never modified. */
 export class RecordedSession {
-  constructor({ audioFactory = () => new Audio(), createUrl = file => URL.createObjectURL(file),
+  constructor({ audioFactory = file => file.type.startsWith('video/') ? document.createElement('video') : new Audio(),
+    createUrl = file => URL.createObjectURL(file),
     revokeUrl = url => URL.revokeObjectURL(url), ensureModel = Transcriber.ensureModel,
     createTranscriber = handlers => new Transcriber({ ...handlers, source: 'file' }),
     buildGraph = stream => buildAudioGraph(stream, { monitor: false }), onUpdate = () => {},
@@ -24,12 +25,12 @@ export class RecordedSession {
     if (this.state !== 'idle') throw new Error('This session has already started.');
     this.setState('preparing');
     try {
-      if (!file || (file.type && !file.type.startsWith('audio/'))) throw new Error('Choose a supported audio file.');
+      if (!file || (file.type && !/^(audio|video)\//.test(file.type))) throw new Error('Choose a supported audio or video file.');
       const model = await this.ensureModel(lang, { allowCloudFallback: false, signal: this.abort.signal });
       this.abort.signal.throwIfAborted();
       if (!model.ok) throw new Error(`On-device speech model is ${model.availability || 'unavailable'}.`);
       this.url = this.createUrl(file);
-      this.audio = this.audioFactory();
+      this.audio = this.audioFactory(file);
       this.audio.src = this.url;
       this.audio.muted = true;
       if (this.audio.readyState < 1) {
@@ -37,7 +38,7 @@ export class RecordedSession {
           const signal = this.abort.signal;
           const cleanup = () => { clearTimeout(timer); this.audio.removeEventListener('loadedmetadata', ready); this.audio.removeEventListener('error', failed); signal.removeEventListener('abort', aborted); };
           const ready = () => { cleanup(); resolve(); };
-          const failed = () => { cleanup(); reject(new Error('Could not read this audio file.')); };
+          const failed = () => { cleanup(); reject(new Error(`Could not read this media file${this.audio.error?.message ? `: ${this.audio.error.message}` : '.'}`)); };
           const aborted = () => { cleanup(); reject(signal.reason); };
           const timer = setTimeout(() => { cleanup(); reject(new Error('Audio loading timed out.')); }, this.mediaTimeoutMs);
           this.audio.addEventListener('loadedmetadata', ready, { once: true });

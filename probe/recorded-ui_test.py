@@ -81,12 +81,50 @@ def main():
             files = list(Path(directory).glob('*.txt'))
             text = files[0].read_text() if len(files) == 1 else ''
             ui.check('download contains the actual transcript', text == 'Fixture speech', text)
-        ui.chrome.evaluate(sid, "URL.createObjectURL = () => { throw new Error('test download failure'); }; document.getElementById('downloadFile').click()")
+        ui.chrome.evaluate(sid, "window.originalCreateObjectURL = URL.createObjectURL; URL.createObjectURL = () => { throw new Error('test download failure'); }; document.getElementById('downloadFile').click(); URL.createObjectURL = window.originalCreateObjectURL")
         ui.check('download failure is visible and text remains',
                  ui.chrome.evaluate(sid, "document.getElementById('fileStatus').textContent.includes('test download failure') && document.getElementById('fileTranscript').textContent.includes('Fixture speech')"))
         ui.chrome.evaluate(sid, "document.getElementById('cancelFile').click()")
         ui.chrome.wait_for_js(sid, "document.getElementById('fileStatus').textContent.includes('Cancelled')")
         ui.check('cancel retains partial transcript', 'Fixture speech' in ui.chrome.evaluate(sid, "document.getElementById('fileTranscript').textContent"))
+        # Generate a small video locally, including an audio track. No media or
+        # client data leaves the isolated browser; recognition is still fake.
+        ui.chrome.evaluate(sid, """(async () => {
+          window.confirm = () => true;
+          const canvas = document.createElement('canvas'); canvas.width=16; canvas.height=16;
+          const painter=canvas.getContext('2d'); painter.fillRect(0,0,16,16);
+          const stream=canvas.captureStream(10), ctx=new AudioContext(), dest=ctx.createMediaStreamDestination();
+          const osc=ctx.createOscillator(); osc.connect(dest); osc.start();
+          await ctx.resume();
+          stream.addTrack(dest.stream.getAudioTracks()[0]);
+          const chunks=[], rec=new MediaRecorder(stream, {mimeType:'video/webm'});
+          rec.ondataavailable=e=>{if(e.data.size) chunks.push(e.data)};
+          const done=new Promise(resolve=>{rec.onstop=resolve});
+          rec.start(); await new Promise(resolve=>setTimeout(resolve,700)); painter.fillRect(0,0,16,16); rec.stop(); await done;
+          osc.stop(); stream.getTracks().forEach(t=>t.stop()); await ctx.close();
+          const files=new DataTransfer(); files.items.add(new File(chunks,'fixture.webm',{type:'video/webm'}));
+          const input=document.getElementById('audioFile'); input.files=files.files; input.dispatchEvent(new Event('change'));
+          document.getElementById('startFile').click();
+        })()""")
+        ui.chrome.wait_for_js(sid, "document.getElementById('fileTranscript').textContent.includes('Fixture speech') || document.getElementById('fileStatus').textContent.startsWith('Could not')", timeout=30)
+        video = ui.chrome.evaluate(sid, "({text:document.getElementById('fileTranscript').textContent,status:document.getElementById('fileStatus').textContent})")
+        ui.check('video audio is accepted and transcribed', 'Fixture speech' in video['text'], video)
+        ui.chrome.wait_for_js(sid, "document.getElementById('fileStatus').textContent.startsWith('Finished.')", timeout=20)
+        ui.chrome.evaluate(sid, """(async () => {
+          const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;
+          const paint=canvas.getContext('2d');paint.fillRect(0,0,16,16);
+          const stream=canvas.captureStream(10), chunks=[], recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+          recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+          const done=new Promise(resolve=>{recorder.onstop=resolve});
+          recorder.start();await new Promise(resolve=>setTimeout(resolve,700));paint.fillRect(0,0,16,16);recorder.stop();await done;
+          stream.getTracks().forEach(t=>t.stop());
+          const files=new DataTransfer();files.items.add(new File(chunks,'no-audio.webm',{type:'video/webm'}));
+          const input=document.getElementById('audioFile');input.files=files.files;input.dispatchEvent(new Event('change'));
+          document.getElementById('startFile').click();
+        })()""")
+        ui.chrome.wait_for_js(sid, "document.getElementById('fileStatus').textContent.startsWith('Could not')", timeout=30)
+        ui.check('video without audio reports a useful error',
+                 'no supported audio track' in ui.chrome.evaluate(sid, "document.getElementById('fileStatus').textContent"))
         return ui.finish('recorded-ui')
     finally:
         ui.cleanup()

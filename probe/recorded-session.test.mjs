@@ -45,6 +45,20 @@ test('local file playback waits for recognition and cleans up at end', async () 
   assert.ok(events.includes('revoked'));
 });
 
+test('a video file with an audio track uses the same local-only pipeline', async () => {
+  const { session, events } = fixture();
+  await session.start({ type: 'video/webm' }, { lang: 'en-US' });
+  assert.ok(events.some(e => Array.isArray(e) && e[2].processLocally === true));
+  await session.cancel();
+});
+
+test('a video without an audio track reports an actionable error', async () => {
+  const { audio, session } = fixture();
+  audio.captureStream = () => ({ getAudioTracks: () => [], getTracks: () => [] });
+  await assert.rejects(session.start({ type: 'video/webm' }), /no supported audio track/i);
+  assert.equal(session.state, 'error');
+});
+
 test('cancellation stops capture and does not report completion', async () => {
   const { session, events } = fixture();
   await session.start({ type: 'audio/wav' });

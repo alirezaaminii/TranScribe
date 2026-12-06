@@ -74,6 +74,38 @@ def main():
         if len(files) != 1 or files[0].read_text() != transcript:
             raise RuntimeError('Downloaded file does not match the real recognition result.')
         print('Downloaded text matches the real recognition result.')
+
+        # Build a video around the same authorized speech fixture inside the
+        # isolated browser. This exercises the real video/audio demuxing path.
+        chrome.evaluate(sid, """(async () => {
+          window.confirm = () => true;
+          const input=document.getElementById('audioFile'), original=input.files[0];
+          const audio=new Audio(), url=URL.createObjectURL(original); audio.src=url;
+          await new Promise((ok,bad)=>{audio.onloadedmetadata=ok;audio.onerror=bad;audio.load()});
+          const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;
+          const paint=canvas.getContext('2d');paint.fillRect(0,0,16,16);
+          const stream=canvas.captureStream(10), ctx=new AudioContext(), dest=ctx.createMediaStreamDestination();
+          ctx.createMediaElementSource(audio).connect(dest); stream.addTrack(dest.stream.getAudioTracks()[0]);
+          await ctx.resume(); const chunks=[], recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+          recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+          const stopped=new Promise(resolve=>{recorder.onstop=resolve});
+          const ended=new Promise(resolve=>{audio.onended=resolve});
+          const painter=setInterval(()=>paint.fillRect(0,0,16,16),100);
+          recorder.start(); await audio.play(); await ended; recorder.stop(); await stopped;
+          clearInterval(painter); stream.getTracks().forEach(t=>t.stop()); await ctx.close(); URL.revokeObjectURL(url);
+          const files=new DataTransfer();files.items.add(new File(chunks,'fixture.webm',{type:'video/webm'}));
+          input.files=files.files;input.dispatchEvent(new Event('change'));
+          document.getElementById('startFile').click();
+        })()""")
+        chrome.wait_for_js(sid, "document.getElementById('fileStatus').textContent.startsWith('Finished.') || document.getElementById('fileStatus').textContent.startsWith('Could not')", timeout=180)
+        status = chrome.evaluate(sid, "document.getElementById('fileStatus').textContent")
+        if not status.startswith('Finished.'):
+            raise RuntimeError(f'Video transcription failed: {status}')
+        video_text = chrome.evaluate(sid, "document.getElementById('fileTranscript').textContent")
+        video_result = report(REFERENCES['sample1.wav'], video_text)
+        print(f"Real video audio recognition: WER={video_result['wer']:.3f}; words={video_result['reference_words']}")
+        if video_result['wer'] > 0.15:
+            raise RuntimeError('Video recognition WER exceeded the fixture regression threshold.')
     finally:
         if chrome:
             chrome.kill()
