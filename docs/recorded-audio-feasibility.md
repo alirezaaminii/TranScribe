@@ -2,9 +2,8 @@
 
 These observations are preliminary and do not establish recognition quality.
 
-- An isolated Chrome 158 headless profile on macOS reported that the local
-  English speech model was downloadable. Installation timed out after ten
-  minutes, so no real speech-recognition result was obtained.
+- An isolated Chrome 158 headless profile on macOS downloaded the local English
+  speech model on retry. The first download had timed out after ten minutes.
 - The audio fixture loaded after activating its Chrome target. Capturing its
   media stream produced an audio track; a Web Audio analyser observed a nonzero
   signal while the media element was muted.
@@ -12,9 +11,21 @@ These observations are preliminary and do not establish recognition quality.
   It exercises a separate file window, retention of the simulated live-tab
   session, partial results, cancellation, and the actual downloaded text. It
   does not measure recognition accuracy or live-tab audio capture.
+- The real local engine transcribed `testdata/sample1.mp3` (a 21-second clean,
+  synthetic single-speaker clip). Against the existing 54-word reference, WER
+  was 3.7% (one substitution and one insertion under the existing normalizer).
+  `probe/recorded_real_test.py` also verified that the actual downloaded file
+  exactly matched the recognized text, using a fresh profile populated only
+  from an isolated model cache.
 
-Before treating recorded-file transcription as complete, run the file flow
-with an installed on-device speech model on representative, authorized audio.
-Measure recognition errors and latency, including long files, pauses and
+The single fixture cannot establish meeting quality. Evaluate representative,
+authorized audio, including long files, overlapping speakers, pauses and
 recognizer restarts. Confirm real meeting capture, clipboard and audible
 passthrough independently in the required isolated environment.
+
+For a real-engine regression on Linux, first provision an isolated model cache as
+described in `probe/README.md`, then run with a private Xvfb display:
+
+```
+TABSCRIBE_MODEL_CACHE=/tmp/tabscribe-profile python3 probe/recorded_real_test.py
+```
