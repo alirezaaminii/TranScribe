@@ -19,6 +19,11 @@ function fixture() {
   };
   const session = new RecordedSession({
     audioFactory: () => audio,
+    buildGraph: stream => {
+      events.push('graph-created');
+      return { track: stream.getAudioTracks()[0], ctx: { state: 'running', resume: async () => {} },
+        cleanup: async () => { events.push('graph-cleaned'); } };
+    },
     createUrl: () => 'blob:test', revokeUrl: () => events.push('revoked'),
     ensureModel: async () => ({ ok: true }),
     createTranscriber: handlers => { callbacks = handlers; return recognizer; },
@@ -29,12 +34,14 @@ function fixture() {
 test('local file playback waits for recognition and cleans up at end', async () => {
   const { audio, session, events, track } = fixture();
   await session.start({ type: 'audio/mpeg' }, { lang: 'en-US' });
-  assert.deepEqual(events[0], ['start', track, { lang: 'en-US', processLocally: true }]);
-  assert.equal(events[1], 'played');
+  assert.equal(events[0], 'graph-created');
+  assert.deepEqual(events[1], ['start', track, { lang: 'en-US', processLocally: true }]);
+  assert.equal(events[2], 'played');
   audio.dispatchEvent(new Event('ended'));
   await session.finished;
   assert.equal(session.text, 'recognized');
   assert.ok(events.includes('track-stopped'));
+  assert.ok(events.includes('graph-cleaned'));
   assert.ok(events.includes('revoked'));
 });
 

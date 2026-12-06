@@ -1,12 +1,13 @@
-import { Transcriber } from './transcriber.js';
+import { Transcriber, buildAudioGraph } from './transcriber.js';
 
 /** Local, single-file recognition session. The source file is never modified. */
 export class RecordedSession {
   constructor({ audioFactory = () => new Audio(), createUrl = file => URL.createObjectURL(file),
     revokeUrl = url => URL.revokeObjectURL(url), ensureModel = Transcriber.ensureModel,
-    createTranscriber = handlers => new Transcriber({ ...handlers, source: 'file' }), onUpdate = () => {},
+    createTranscriber = handlers => new Transcriber({ ...handlers, source: 'file' }),
+    buildGraph = stream => buildAudioGraph(stream, { monitor: false }), onUpdate = () => {},
     onState = () => {} } = {}) {
-    Object.assign(this, { audioFactory, createUrl, revokeUrl, ensureModel, createTranscriber, onUpdate, onState });
+    Object.assign(this, { audioFactory, createUrl, revokeUrl, ensureModel, createTranscriber, buildGraph, onUpdate, onState });
     this.state = 'idle';
     this.mediaTimeoutMs = 15000;
     this.text = '';
@@ -48,8 +49,12 @@ export class RecordedSession {
       this.abort.signal.throwIfAborted();
       if (typeof this.audio.captureStream !== 'function') throw new Error('This browser cannot capture audio from a file.');
       this.stream = this.audio.captureStream();
-      const track = this.stream.getAudioTracks()[0];
-      if (!track) throw new Error('This file has no supported audio track.');
+      if (!this.stream.getAudioTracks()[0]) throw new Error('This file has no supported audio track.');
+      this.graph = this.buildGraph(this.stream);
+      if (this.graph.ctx.state === 'suspended') await this.graph.ctx.resume();
+      this.abort.signal.throwIfAborted();
+      if (this.graph.ctx.state !== 'running') throw new Error('The audio processing context could not start.');
+      const track = this.graph.track;
       const started = new Promise((resolve, reject) => {
         const signal = this.abort.signal;
         const aborted = () => reject(signal.reason);
@@ -109,6 +114,7 @@ export class RecordedSession {
         this.text = this.transcriber.store.toText();
         this.onUpdate(this.text);
       }
+      try { await this.graph?.cleanup(); } catch (e) { /* continue releasing resources */ }
       for (const track of this.stream?.getTracks() || []) {
         try { track.stop(); } catch (e) { /* continue releasing other tracks */ }
       }
