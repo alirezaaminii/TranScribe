@@ -28,3 +28,12 @@ test('legacy snapshots restore without inventing timing or confidence', () => {
   assert.equal(segment.endMs, null);
   assert.equal(segment.confidence, null);
 });
+
+test('recorded-file source survives snapshot recovery', () => {
+  const store = new TranscriptStore({ source: 'file' });
+  store.newEpoch();
+  store.update(0, 'File speech', true, 250);
+  const restored = new TranscriptStore();
+  restored.restore(store.serialize());
+  assert.equal(restored.serialize().segments[0].source, 'file');
+});
